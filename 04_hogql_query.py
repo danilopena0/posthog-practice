@@ -17,6 +17,9 @@ This endpoint is NOT rate-limited like a typical CRUD endpoint but IS capped
 at 2400/hour per docs, and is explicitly "not a supported export mechanism"
 -- fine for exploration/dashboards, not for bulk extraction.
 
+The actual execution (run_hogql) lives in queries.py so it's reusable; this
+script just picks one of the example queries below and displays it.
+
 Run: python 04_hogql_query.py [--query-name aggregation]
 """
 
@@ -24,9 +27,8 @@ from __future__ import annotations
 
 import argparse
 
-import pandas as pd
-
 from client import PostHogClient, ensure_out_dir
+from queries import run_hogql
 
 # --- Example HogQL queries, kept here as documentation of the syntax -------
 
@@ -86,14 +88,6 @@ EXAMPLES = {
     "filtering": QUERY_FILTERING,
     "join_window": QUERY_JOIN_WINDOW,
 }
-
-
-def run_hogql(client: PostHogClient, sql: str) -> pd.DataFrame:
-    body = {"query": {"kind": "HogQLQuery", "query": sql}}
-    data = client.post(client.project_path("/query/"), json=body)
-    columns = data.get("columns", [])
-    results = data.get("results", [])
-    return pd.DataFrame(results, columns=columns if columns else None)
 
 
 def main():

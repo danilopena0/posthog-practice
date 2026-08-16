@@ -14,6 +14,9 @@ slightly by PostHog version -- this script prints whatever is present and
 falls back to "n/a" for missing fields, so it's safe to run against an
 unfamiliar instance.
 
+This is a thin CLI wrapper -- the actual pull is
+queries.event_definitions_df(), reusable from other scripts/notebooks.
+
 Run: python 01_list_event_definitions.py
 """
 
@@ -22,6 +25,7 @@ from __future__ import annotations
 import pandas as pd
 
 from client import PostHogClient, ensure_out_dir
+from queries import event_definitions_df
 
 COLUMNS = ["name", "volume_30_day", "query_usage_30_day", "last_seen_at", "created_at"]
 
@@ -31,14 +35,13 @@ def main():
     out_dir = ensure_out_dir()
 
     print(f"Pulling event definitions for project {client.project_id}...")
-    rows = list(client.get_paginated(client.project_path("/event_definitions/")))
-    print(f"Fetched {len(rows)} event definitions.")
+    df = event_definitions_df(client)
+    print(f"Fetched {len(df)} event definitions.")
 
-    if not rows:
+    if df.empty:
         print("No event definitions found. Run seed_dummy_data.py first if this is a fresh project.")
         return
 
-    df = pd.DataFrame(rows)
     for col in COLUMNS:
         if col not in df.columns:
             df[col] = None

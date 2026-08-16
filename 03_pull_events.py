@@ -16,6 +16,8 @@ Known limits (per docs): offset pagination capped at 50,000; default date
 window is the last 24h unless `after` is given; max query range under 1
 year.
 
+Thin CLI wrapper around queries.raw_events_df().
+
 Run:
   python 03_pull_events.py --event assessment_completed \
       --after 2026-08-01T00:00:00Z --before 2026-08-14T00:00:00Z
@@ -25,9 +27,8 @@ from __future__ import annotations
 
 import argparse
 
-import pandas as pd
-
 from client import PostHogClient, ensure_out_dir
+from queries import raw_events_df
 
 
 def main():
@@ -42,20 +43,13 @@ def main():
     out_dir = ensure_out_dir()
 
     print(f"Pulling '{args.event}' events from {args.after} to {args.before}...")
-    params = {"event": args.event, "after": args.after, "before": args.before}
-    rows = []
-    for row in client.get_paginated(client.project_path("/events/"), params=params):
-        rows.append(row)
-        if len(rows) >= args.limit:
-            print(f"Hit safety cap of {args.limit} rows, stopping pagination.")
-            break
+    df = raw_events_df(client, args.event, args.after, args.before, limit=args.limit)
 
-    print(f"Fetched {len(rows)} events.")
-    if not rows:
+    print(f"Fetched {len(df)} events.")
+    if df.empty:
         print("No matching events. Check the event name against 01_list_event_definitions.py output.")
         return
 
-    df = pd.json_normalize(rows, sep=".")
     preview_cols = [c for c in ["id", "event", "timestamp", "distinct_id"] if c in df.columns]
     print("\nPreview:\n")
     print(df[preview_cols].head(20).to_string(index=False))

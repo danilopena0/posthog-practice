@@ -36,22 +36,41 @@ python 02_list_property_definitions.py
 python 03_pull_events.py --event assessment_completed --after 2026-08-01T00:00:00Z --before 2026-08-14T00:00:00Z
 python 04_hogql_query.py --query-name aggregation
 python 05_funnel_insight.py
+python 06_analyze_trends.py --days 30
 ```
 
 Every script is standalone (`python 0N_....py`), prints a readable summary
 to stdout, and writes pulled data to `./out/` (gitignored).
+
+## Architecture: three layers
+
+- **`client.py`** — transport. Auth, base URLs, pagination, 429 backoff. Knows
+  nothing about events/funnels, just moves JSON over HTTP.
+- **`queries.py`** — the actual PostHog-specific "pull" functions (event
+  taxonomy, property taxonomy, raw events, HogQL, funnel conversion). Each
+  function takes a `PostHogClient` and returns a plain pandas `DataFrame` —
+  no printing, no file writes, no CLI parsing. Importable from anywhere
+  (`from queries import event_volume_by_day`).
+- **`01`–`06` scripts** — thin CLI wrappers. `01`–`05` each call one
+  `queries.py` function and print/save its output. `06_analyze_trends.py` is
+  the one script that goes past a single pull: it calls `queries.py`, then
+  does ordinary pandas (`pivot_table`, `resample`, `pct_change`) and a
+  matplotlib chart on the result — nothing past that point talks to PostHog
+  at all, which is the point of keeping the pull functions separate.
 
 ## Scripts
 
 | Script | What it does |
 |---|---|
 | `client.py` | Shared wrapper: auth headers, base URL handling, pagination (`next` cursors), 429 backoff. Not runnable on its own. |
+| `queries.py` | Reusable pull functions returning DataFrames (taxonomy, raw events, HogQL, funnels). Not runnable on its own — imported by the numbered scripts. |
 | `seed_dummy_data.py` | Captures synthetic events (`assessment_started/completed`, `availability_checked`, `booking_requested/confirmed`) into your own project so the other scripts have data to pull. |
 | `01_list_event_definitions.py` | Pulls the full event taxonomy (name, 30-day volume, last seen) into a table sorted by volume. |
 | `02_list_property_definitions.py` | Pulls event *and* person property definitions so you can see what's actually captured on each event; flags likely free-text fields. |
 | `03_pull_events.py` | Pulls raw events filtered by event name + date range (`--event`, `--after`, `--before`), paginated. Docs mark this endpoint deprecated for export — see `NOTES.md`. |
 | `04_hogql_query.py` | Runs a HogQL query via the Query API and returns a DataFrame; includes example queries for aggregation, filtering, and joins/window functions (`--query-name`). |
 | `05_funnel_insight.py` | Defines and runs a 3-step funnel purely via the API (no UI step required) and prints per-step conversion. |
+| `06_analyze_trends.py` | The layer-3 example: week-over-week volume growth and a funnel-conversion table, computed with plain pandas from `queries.py` output, plus a daily-volume chart written to `./out/daily_volume.png`. |
 
 ## Pointing at a different real instance
 
