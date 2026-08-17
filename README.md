@@ -7,7 +7,9 @@ a different real instance later by just editing `.env`.
 
 See [`NOTES.md`](./NOTES.md) for what the docs say each endpoint can do, and
 for the two workstreams (survey/assessment, booking supply/demand) this is
-ultimately in service of.
+ultimately in service of. See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for how
+PostHog works underneath (ClickHouse/Postgres/Kafka, the API request flow,
+and why it behaves the way it does).
 
 ## Setup
 
